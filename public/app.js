@@ -2887,19 +2887,20 @@ avatarCropSave.addEventListener('click', async () => {
   if (!avatarCropImage) return;
   avatarCropSave.disabled = true;
   try {
-    // Rebuild the selected viewport from the source image itself. This guarantees
-    // the uploaded file contains only the visible crop, independent of CSS scaling.
+    // Export exactly what the user sees inside the round crop preview. Draw from
+    // the preview canvas (not a separately recomputed source rectangle), then
+    // apply a circular alpha mask so pixels outside the crop circle are omitted.
     const output = document.createElement('canvas');
     output.width = 512;
     output.height = 512;
     const outCtx = output.getContext('2d');
-    const base = Math.max(avatarCropCanvas.width / avatarCropImage.naturalWidth, avatarCropCanvas.height / avatarCropImage.naturalHeight);
-    const sourceScale = base * avatarCropScale;
-    const sx = Math.max(0, -avatarCropOffset.x / sourceScale);
-    const sy = Math.max(0, -avatarCropOffset.y / sourceScale);
-    const sourceSize = avatarCropCanvas.width / sourceScale;
-    outCtx.drawImage(avatarCropImage, sx, sy, sourceSize, sourceSize, 0, 0, output.width, output.height);
-    const url = await uploadDataUrl(output.toDataURL('image/jpeg', 0.9), 'profile-pic.jpg');
+    outCtx.save();
+    outCtx.beginPath();
+    outCtx.arc(output.width / 2, output.height / 2, output.width / 2, 0, Math.PI * 2);
+    outCtx.clip();
+    outCtx.drawImage(avatarCropCanvas, 0, 0, output.width, output.height);
+    outCtx.restore();
+    const url = await uploadDataUrl(output.toDataURL('image/png'), 'profile-pic.png');
     wsSend({ type: 'profile_set', pic: url });
     closeAvatarCrop();
   } catch (err) {
