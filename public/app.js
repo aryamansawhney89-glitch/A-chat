@@ -1388,6 +1388,28 @@ function buildBubble(m, prev) {
     fwdLabel.textContent = '↗️ Forwarded' + (m.forwardedFrom ? ' from '+m.forwardedFrom : '');
     bubble.appendChild(fwdLabel);
   }
+  if (m.kind === 'file' && m.media) {
+    const fileUrl = document.createElement('a');
+    fileUrl.className = 'file-attachment';
+    fileUrl.href = m.media.url;
+    fileUrl.download = m.media.name || 'download';
+    fileUrl.target = '_blank';
+    fileUrl.rel = 'noopener';
+    const fileName = m.media.name || 'Shared file';
+    const fileType = m.media.type || '';
+    if (fileType.startsWith('video/')) {
+      const video = document.createElement('video');
+      video.src = m.media.url; video.controls = true; video.preload = 'metadata';
+      video.className = 'shared-video';
+      bubble.appendChild(video);
+    } else if (fileType.startsWith('audio/')) {
+      const audio = document.createElement('audio');
+      audio.src = m.media.url; audio.controls = true; audio.preload = 'metadata';
+      bubble.appendChild(audio);
+    }
+    fileUrl.textContent = `📎 ${fileName}${m.media.size ? ` · ${formatFileSize(m.media.size)}` : ''}`;
+    bubble.appendChild(fileUrl);
+  }
   if ((m.kind === 'photo' || m.kind === 'sticker' || m.kind === 'gif') && m.media) {
     bubble.classList.add('photo-bubble');
     const img = document.createElement('img');
@@ -1913,9 +1935,36 @@ const lightboxImg = $('lightboxImg');
 
 let pendingPhoto = null; // {dataUrl, name, w, h}
 
+const fileInput = $('fileInput');
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes, index = 0;
+  while (value >= 1024 && index < units.length - 1) { value /= 1024; index++; }
+  return `${value.toFixed(index ? 1 : 0)} ${units[index]}`;
+}
+
 attachBtn.addEventListener('click', () => {
   if (!state.active) return;
-  photoInput.click();
+  fileInput.click();
+});
+
+fileInput.addEventListener('change', async () => {
+  const file = fileInput.files && fileInput.files[0];
+  fileInput.value = '';
+  if (!file || !state.active) return;
+  if (file.type.startsWith('image/')) {
+    // Images keep the existing caption-and-preview workflow.
+    const transfer = new DataTransfer(); transfer.items.add(file); photoInput.files = transfer.files;
+    photoInput.dispatchEvent(new Event('change'));
+    return;
+  }
+  if (file.size > 50 * 1024 * 1024) { toast('File too large (50MB max)'); return; }
+  try {
+    const url = await uploadDataUrl(await blobToDataUrl(file), file.name);
+    wsSend({ type: 'message', convoId: state.active, kind: 'file', text: '',
+      media: { url, name: file.name, type: file.type || 'application/octet-stream', size: file.size } });
+  } catch (err) { toast(err.message || 'File upload failed'); }
 });
 
 photoInput.addEventListener('change', async () => {
