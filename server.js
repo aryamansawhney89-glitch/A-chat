@@ -36,7 +36,7 @@ const DISAPPEARING_FILE = path.join(DATA_DIR, 'disappearing.json');
 const STATUS_FILE = path.join(DATA_DIR, 'statuses.json');
 const PUSH_FILE = path.join(DATA_DIR, 'push.json');
 const MAX_HISTORY = 500;
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const PBKDF2_ITER = 10000;
 
 /* ---------------------------------- bots ---------------------------------- */
@@ -659,6 +659,8 @@ function sanitizeMedia(media, kind) {
   if (!PIC_RE.test(url) || !url.startsWith('/uploads/')) return null;
   const out = { url };
   if (media.name) out.name = String(media.name).slice(0, 120);
+  if (typeof media.type === 'string') out.type = media.type.slice(0, 120);
+  if (Number.isFinite(media.size)) out.size = Math.max(0, Math.min(MAX_UPLOAD_BYTES, Math.round(media.size)));
   if (Number.isFinite(media.w)) out.w = Math.max(0, Math.round(media.w));
   if (Number.isFinite(media.h)) out.h = Math.max(0, Math.round(media.h));
   if (Number.isFinite(media.duration)) out.duration = Math.min(600, Math.max(0, Math.round(media.duration * 10) / 10));
@@ -1049,7 +1051,7 @@ function handle(ws, msg) {
       const from = ws.userName;
       if (!from) return;
       const convoId = String(msg.convoId || '');
-      const kind = ['text', 'photo', 'voice','sticker','gif','poll'].includes(msg.kind) ? msg.kind : 'text';
+      const kind = ['text', 'photo', 'file', 'voice','sticker','gif','poll'].includes(msg.kind) ? msg.kind : 'text';
       const text = String(msg.text || '').slice(0, 4000);
       const media = sanitizeMedia(msg.media, kind);
       if (!canAccess(convoId, from)) return;
@@ -2310,6 +2312,19 @@ const UPLOAD_TYPES = {
   'image/png': '.png',
   'image/webp': '.webp',
   'image/gif': '.gif',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/ogg': '.ogv',
+  'application/pdf': '.pdf',
+  'text/plain': '.txt',
+  'application/zip': '.zip',
+  'application/x-zip-compressed': '.zip',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.ms-powerpoint': '.ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
   'audio/webm': '.webm',
   'audio/ogg': '.ogg',
   'audio/opus': '.ogg',
@@ -2329,6 +2344,17 @@ const SERVED_TYPES = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.ogv': 'video/ogg',
+  '.pdf': 'application/pdf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.zip': 'application/zip',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   '.webm': 'audio/webm',
   '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg',
@@ -2337,7 +2363,7 @@ const SERVED_TYPES = {
   '.wav': 'audio/wav',
 };
 
-const uploadJson = express.json({ limit: '14mb' });
+const uploadJson = express.json({ limit: '70mb' });
 
 const BASE64_RE = /^[A-Za-z0-9+/=\r\n]*$/;
 
@@ -2363,16 +2389,19 @@ app.post('/api/upload', uploadJson, (req, res) => {
     return res.status(400).json({ ok: false, error: 'Only base64 data URLs are accepted.' });
   }
   const mime = parsed.mime;
-  const ext = UPLOAD_TYPES[mime];
-  if (!ext) {
+  const originalName = String(name || '').slice(0, 120);
+  const nameExt = path.extname(originalName).toLowerCase();
+  const safeExt = /^\.[a-z0-9]{1,10}$/.test(nameExt) ? nameExt : '.bin';
+  if (!UPLOAD_TYPES[mime] && mime === 'application/json') {
     return res.status(415).json({ ok: false, error: `Unsupported media type: ${mime}` });
   }
+  const ext = UPLOAD_TYPES[mime] || safeExt;
   const buf = Buffer.from(parsed.payload, 'base64');
   if (!buf.length) {
     return res.status(400).json({ ok: false, error: 'Empty upload.' });
   }
   if (buf.length > MAX_UPLOAD_BYTES) {
-    return res.status(413).json({ ok: false, error: 'File too large (8MB max).' });
+    return res.status(413).json({ ok: false, error: 'File too large (50MB max).' });
   }
   try {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -2395,7 +2424,7 @@ app.post('/api/push/subscribe', uploadJson, (req, res) => {
 
 app.use('/api', (err, _req, res, _next) => {
   if (err && (err.type === 'entity.too.large' || err.statusCode === 413 || err.status === 413)) {
-    return res.status(413).json({ ok: false, error: 'Payload too large (8MB max).' });
+    return res.status(413).json({ ok: false, error: 'Payload too large (50MB max).' });
   }
   if (err && err.type === 'entity.parse.failed') {
     return res.status(400).json({ ok: false, error: 'Invalid JSON body.' });

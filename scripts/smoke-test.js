@@ -339,8 +339,8 @@ function makeWavDataUrl() {
     const botPhoto = await alice.waitFor('message', (e) => e.message.convoId === gid && e.message.from === 'Aria', 12000);
     ok('Aria reacts to a photo in the group', !!botPhoto);
 
-    const badType = await httpPostJson(PORT, '/api/upload', { dataUrl: 'data:application/pdf;base64,JVBERi0=' });
-    ok('non image/audio upload rejected (415)', badType.status === 415 || badType.json.ok === false);
+    const pdfUpload = await httpPostJson(PORT, '/api/upload', { dataUrl: 'data:application/pdf;base64,JVBERi0=', name: 'document.pdf' });
+    ok('PDF document upload accepted', pdfUpload.status === 200 && pdfUpload.json.ok === true);
 
     console.log('\n— voice notes —');
     const up2 = await httpPostJson(PORT, '/api/upload', { dataUrl: makeWavDataUrl(), name: 'clip.wav' });
@@ -381,9 +381,9 @@ function makeWavDataUrl() {
     ok('Aria reacts to a voice note in DM', !!ariaVoice);
 
     console.log('\n— oversized upload —');
-    const bigBody = 'data:image/png;base64,' + Buffer.alloc(9 * 1024 * 1024).toString('base64');
+    const bigBody = 'data:image/png;base64,' + Buffer.alloc(51 * 1024 * 1024).toString('base64');
     const bigRes = await httpPostJson(PORT, '/api/upload', { dataUrl: bigBody });
-    ok('upload over 8MB rejected (413)', bigRes.status === 413 || bigRes.json.ok === false);
+    ok('upload over 50MB rejected (413)', bigRes.status === 413 || bigRes.json.ok === false);
 
     console.log('\n— profile pictures —');
     alice.send({ type: 'profile_set', pic: up1.json.url });

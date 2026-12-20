@@ -577,6 +577,10 @@ html[data-theme="light"] .search-box input { background: #f0f2f5; }
 /* ---------------- Photo bubbles ---------------- */
 
 .bubble.photo-bubble { padding: 0 0 3px; overflow: hidden; }
+.file-attachment { display: inline-block; max-width: 280px; padding: 9px 11px; margin: 3px 0; border-radius: 9px; background: var(--input-bg, rgba(0,0,0,.06)); color: var(--accent); overflow-wrap: anywhere; text-decoration: none; }
+.file-attachment:hover { text-decoration: underline; }
+.shared-video { display: block; max-width: min( min(360px, 70vw), 100%); max-height: 320px; border-radius: 10px; margin: 4px 0; }
+.bubble audio { display: block; max-width: min(320px, 70vw); margin: 5px 0; }
 .bubble.photo-bubble.tail { padding-top: 0; }
 .photo-img {
   display: block;
