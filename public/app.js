@@ -2887,20 +2887,10 @@ avatarCropSave.addEventListener('click', async () => {
   if (!avatarCropImage) return;
   avatarCropSave.disabled = true;
   try {
-    // Export exactly what the user sees inside the round crop preview. Draw from
-    // the preview canvas (not a separately recomputed source rectangle), then
-    // apply a circular alpha mask so pixels outside the crop circle are omitted.
-    const output = document.createElement('canvas');
-    output.width = 512;
-    output.height = 512;
-    const outCtx = output.getContext('2d');
-    outCtx.save();
-    outCtx.beginPath();
-    outCtx.arc(output.width / 2, output.height / 2, output.width / 2, 0, Math.PI * 2);
-    outCtx.clip();
-    outCtx.drawImage(avatarCropCanvas, 0, 0, output.width, output.height);
-    outCtx.restore();
-    const url = await uploadDataUrl(output.toDataURL('image/png'), 'profile-pic.png');
+    // Encode the preview canvas directly: it is the exact selected square crop.
+    // The avatar UI applies the same circular mask when it displays the image,
+    // avoiding transparency differences between browsers/image renderers.
+    const url = await uploadDataUrl(avatarCropCanvas.toDataURL('image/jpeg', 0.92), 'profile-pic.jpg');
     wsSend({ type: 'profile_set', pic: url });
     closeAvatarCrop();
   } catch (err) {
