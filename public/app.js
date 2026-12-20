@@ -2805,6 +2805,38 @@ window.addEventListener('beforeunload', () => {
 /* ------------------------------ profile picture ---------------------------- */
 
 const avatarInput = $('avatarInput');
+const avatarCropModal = $('avatarCropModal');
+const avatarCropCanvas = $('avatarCropCanvas');
+const avatarZoom = $('avatarZoom');
+const avatarCropSave = $('avatarCropSave');
+const avatarCropCtx = avatarCropCanvas.getContext('2d');
+let avatarCropImage = null;
+let avatarCropScale = 1;
+let avatarCropOffset = { x: 0, y: 0 };
+let avatarCropDrag = null;
+let avatarCropObjectUrl = null;
+
+function paintAvatarCrop() {
+  if (!avatarCropImage) return;
+  const w = avatarCropCanvas.width, h = avatarCropCanvas.height;
+  const base = Math.max(w / avatarCropImage.naturalWidth, h / avatarCropImage.naturalHeight);
+  const drawW = avatarCropImage.naturalWidth * base * avatarCropScale;
+  const drawH = avatarCropImage.naturalHeight * base * avatarCropScale;
+  const minX = w - drawW, minY = h - drawH;
+  avatarCropOffset.x = Math.min(0, Math.max(minX, avatarCropOffset.x));
+  avatarCropOffset.y = Math.min(0, Math.max(minY, avatarCropOffset.y));
+  avatarCropCtx.clearRect(0, 0, w, h);
+  avatarCropCtx.drawImage(avatarCropImage, avatarCropOffset.x, avatarCropOffset.y, drawW, drawH);
+}
+
+function closeAvatarCrop() {
+  avatarCropModal.classList.add('hidden');
+  avatarCropImage = null;
+  avatarCropDrag = null;
+  if (avatarCropObjectUrl) URL.revokeObjectURL(avatarCropObjectUrl);
+  avatarCropObjectUrl = null;
+  avatarCropSave.disabled = false;
+}
 
 myAvatarWrap.addEventListener('click', () => avatarInput.click());
 avatarInput.addEventListener('change', async () => {
@@ -2813,10 +2845,53 @@ avatarInput.addEventListener('change', async () => {
   if (!file) return;
   if (!file.type.startsWith('image/')) { toast('Please choose an image'); return; }
   try {
-    const dataUrl = await resizeImage(file, 256, 0.85);
-    const url = await uploadDataUrl(dataUrl, 'profile-pic.jpg');
-    wsSend({ type: 'profile_set', pic: url });
+    avatarCropObjectUrl = URL.createObjectURL(file);
+    avatarCropImage = await loadImageEl(avatarCropObjectUrl);
+    avatarCropScale = 1;
+    avatarZoom.value = '1';
+    const base = Math.max(avatarCropCanvas.width / avatarCropImage.naturalWidth, avatarCropCanvas.height / avatarCropImage.naturalHeight);
+    avatarCropOffset = {
+      x: (avatarCropCanvas.width - avatarCropImage.naturalWidth * base) / 2,
+      y: (avatarCropCanvas.height - avatarCropImage.naturalHeight * base) / 2,
+    };
+    paintAvatarCrop();
+    avatarCropModal.classList.remove('hidden');
   } catch (err) {
+    closeAvatarCrop();
+    toast(err.message || 'Could not read that image');
+  }
+});
+
+avatarZoom.addEventListener('input', () => {
+  avatarCropScale = Number(avatarZoom.value) || 1;
+  paintAvatarCrop();
+});
+avatarCropCanvas.addEventListener('pointerdown', (event) => {
+  if (!avatarCropImage) return;
+  avatarCropDrag = { x: event.clientX, y: event.clientY };
+  avatarCropCanvas.setPointerCapture(event.pointerId);
+});
+avatarCropCanvas.addEventListener('pointermove', (event) => {
+  if (!avatarCropDrag) return;
+  const rect = avatarCropCanvas.getBoundingClientRect();
+  avatarCropOffset.x += (event.clientX - avatarCropDrag.x) * avatarCropCanvas.width / rect.width;
+  avatarCropOffset.y += (event.clientY - avatarCropDrag.y) * avatarCropCanvas.height / rect.height;
+  avatarCropDrag = { x: event.clientX, y: event.clientY };
+  paintAvatarCrop();
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach((name) => avatarCropCanvas.addEventListener(name, () => { avatarCropDrag = null; }));
+$('avatarCropClose').addEventListener('click', closeAvatarCrop);
+$('avatarCropCancel').addEventListener('click', closeAvatarCrop);
+avatarCropModal.addEventListener('click', (event) => { if (event.target === avatarCropModal) closeAvatarCrop(); });
+avatarCropSave.addEventListener('click', async () => {
+  if (!avatarCropImage) return;
+  avatarCropSave.disabled = true;
+  try {
+    const url = await uploadDataUrl(avatarCropCanvas.toDataURL('image/jpeg', 0.9), 'profile-pic.jpg');
+    wsSend({ type: 'profile_set', pic: url });
+    closeAvatarCrop();
+  } catch (err) {
+    avatarCropSave.disabled = false;
     toast(err.message || 'Upload failed');
   }
 });

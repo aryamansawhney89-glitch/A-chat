@@ -190,6 +190,23 @@
     </div>
   </div>
 
+  <!-- Profile picture crop modal -->
+  <div id="avatarCropModal" class="modal-overlay hidden">
+    <div class="modal avatar-crop-modal">
+      <header><span>Crop profile photo</span><button id="avatarCropClose" class="icon-btn" title="Close">✕</button></header>
+      <div class="avatar-crop-body">
+        <canvas id="avatarCropCanvas" width="320" height="320" aria-label="Profile photo crop preview"></canvas>
+        <p>Drag to position the photo, then adjust the zoom.</p>
+        <label for="avatarZoom">Zoom</label>
+        <input id="avatarZoom" type="range" min="1" max="3" step="0.01" value="1" />
+      </div>
+      <footer>
+        <button id="avatarCropCancel" class="btn">Cancel</button>
+        <button id="avatarCropSave" class="btn primary">Use photo</button>
+      </footer>
+    </div>
+  </div>
+
   <!-- New group modal -->
   <div id="groupModal" class="modal-overlay hidden">
     <div class="modal group-modal">
