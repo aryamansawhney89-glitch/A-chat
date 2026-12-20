@@ -2887,7 +2887,19 @@ avatarCropSave.addEventListener('click', async () => {
   if (!avatarCropImage) return;
   avatarCropSave.disabled = true;
   try {
-    const url = await uploadDataUrl(avatarCropCanvas.toDataURL('image/jpeg', 0.9), 'profile-pic.jpg');
+    // Rebuild the selected viewport from the source image itself. This guarantees
+    // the uploaded file contains only the visible crop, independent of CSS scaling.
+    const output = document.createElement('canvas');
+    output.width = 512;
+    output.height = 512;
+    const outCtx = output.getContext('2d');
+    const base = Math.max(avatarCropCanvas.width / avatarCropImage.naturalWidth, avatarCropCanvas.height / avatarCropImage.naturalHeight);
+    const sourceScale = base * avatarCropScale;
+    const sx = Math.max(0, -avatarCropOffset.x / sourceScale);
+    const sy = Math.max(0, -avatarCropOffset.y / sourceScale);
+    const sourceSize = avatarCropCanvas.width / sourceScale;
+    outCtx.drawImage(avatarCropImage, sx, sy, sourceSize, sourceSize, 0, 0, output.width, output.height);
+    const url = await uploadDataUrl(output.toDataURL('image/jpeg', 0.9), 'profile-pic.jpg');
     wsSend({ type: 'profile_set', pic: url });
     closeAvatarCrop();
   } catch (err) {
