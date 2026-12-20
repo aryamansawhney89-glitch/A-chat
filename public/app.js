@@ -78,8 +78,12 @@ const initialOf = (name) => (String(name).trim()[0] || '?').toUpperCase();
 
 function applyAvatar(el, name, pic, icon) {
   if (pic) {
-    el.style.background = 'var(--panel-header)';
+    // Avoid the background shorthand after setting the image: it resets
+    // background-size to `auto`, showing only a tiny center slice of the crop.
+    el.style.backgroundColor = 'var(--panel-header)';
     el.style.backgroundImage = `url("${pic}")`;
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
     el.textContent = '';
   } else {
     el.style.backgroundImage = '';
