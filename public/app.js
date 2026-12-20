@@ -2812,6 +2812,7 @@ const avatarCropSave = $('avatarCropSave');
 const avatarCropCtx = avatarCropCanvas.getContext('2d');
 let avatarCropImage = null;
 let avatarCropScale = 1;
+let avatarCropMinScale = 1;
 let avatarCropOffset = { x: 0, y: 0 };
 let avatarCropDrag = null;
 let avatarCropObjectUrl = null;
@@ -2823,9 +2824,11 @@ function paintAvatarCrop() {
   const drawW = avatarCropImage.naturalWidth * base * avatarCropScale;
   const drawH = avatarCropImage.naturalHeight * base * avatarCropScale;
   const minX = w - drawW, minY = h - drawH;
-  avatarCropOffset.x = Math.min(0, Math.max(minX, avatarCropOffset.x));
-  avatarCropOffset.y = Math.min(0, Math.max(minY, avatarCropOffset.y));
+  avatarCropOffset.x = drawW <= w ? (w - drawW) / 2 : Math.min(0, Math.max(minX, avatarCropOffset.x));
+  avatarCropOffset.y = drawH <= h ? (h - drawH) / 2 : Math.min(0, Math.max(minY, avatarCropOffset.y));
   avatarCropCtx.clearRect(0, 0, w, h);
+  avatarCropCtx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--panel-header').trim() || '#f0f2f5';
+  avatarCropCtx.fillRect(0, 0, w, h);
   avatarCropCtx.drawImage(avatarCropImage, avatarCropOffset.x, avatarCropOffset.y, drawW, drawH);
 }
 
@@ -2848,8 +2851,13 @@ avatarInput.addEventListener('change', async () => {
     avatarCropObjectUrl = URL.createObjectURL(file);
     avatarCropImage = await loadImageEl(avatarCropObjectUrl);
     avatarCropScale = 1;
+    const coverScale = Math.max(avatarCropCanvas.width / avatarCropImage.naturalWidth, avatarCropCanvas.height / avatarCropImage.naturalHeight);
+    const containScale = Math.min(avatarCropCanvas.width / avatarCropImage.naturalWidth, avatarCropCanvas.height / avatarCropImage.naturalHeight);
+    avatarCropMinScale = containScale / coverScale;
+    avatarZoom.min = String(avatarCropMinScale);
+    avatarZoom.max = '3';
     avatarZoom.value = '1';
-    const base = Math.max(avatarCropCanvas.width / avatarCropImage.naturalWidth, avatarCropCanvas.height / avatarCropImage.naturalHeight);
+    const base = coverScale;
     avatarCropOffset = {
       x: (avatarCropCanvas.width - avatarCropImage.naturalWidth * base) / 2,
       y: (avatarCropCanvas.height - avatarCropImage.naturalHeight * base) / 2,
