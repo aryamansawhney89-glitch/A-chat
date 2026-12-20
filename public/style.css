@@ -549,15 +549,52 @@ html[data-theme="light"] .search-box input { background: #f0f2f5; }
 
 @media (max-width: 900px) {
   .top-strip { display: none; }
-  .app { width: 100vw; height: 100vh; margin: 0; }
-  .sidebar { width: 100%; min-width: 0; }
-  .chat-pane { display: none; }
+  .app { width: 100%; height: 100vh; height: 100dvh; margin: 0; }
+  .sidebar, .chat-pane { min-width: 0; }
+  .messages { padding: 16px clamp(12px, 4vw, 32px); }
+  .bubble { max-width: 86%; }
+}
+
+/* Tablet: keep both panes visible rather than forcing the narrow phone layout. */
+@media (min-width: 651px) and (max-width: 900px) {
+  .sidebar { width: clamp(250px, 34vw, 320px); flex: 0 0 clamp(250px, 34vw, 320px); }
+  .chat-pane { display: flex; flex: 1; }
+  .empty-state { display: flex; }
+  .back-btn { display: none; }
+  .side-header { gap: 8px; padding: 8px 10px; }
+  .side-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .side-actions .icon-btn { width: 30px; height: 30px; font-size: 15px; }
+  .chat-header { gap: 6px; padding: 7px 9px; }
+  .chat-header .icon-btn { width: 34px; height: 34px; }
+}
+
+/* Phones: use a single pane with a compact, scrollable action strip. */
+@media (max-width: 650px) {
+  .app { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; margin: 0; }
+  .sidebar { width: 100%; flex: 1 1 100%; min-width: 0; }
+  .chat-pane { display: none; flex: 1 1 100%; }
   body.chat-open .sidebar { display: none; }
   body.chat-open .chat-pane { display: flex; }
   .empty-state { display: none; }
   .back-btn { display: inline-flex; }
-  .messages { padding: 16px 5%; }
-  .bubble { max-width: 82%; }
+  .side-header { flex-wrap: wrap; gap: 6px; padding: 7px 10px; }
+  .me-id { flex: 1; }
+  .side-actions { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; scrollbar-width: none; }
+  .side-actions::-webkit-scrollbar { display: none; }
+  .side-actions .icon-btn { width: 36px; height: 36px; }
+  .chat-header { gap: 5px; padding: 6px 7px; }
+  .chat-header .icon-btn { width: 34px; height: 34px; }
+  .chat-header #pinChatBtn, .chat-header #muteChatBtn, .chat-header #clearChatBtn,
+  .chat-header #disappearingBtn, .chat-header #forwardHeaderBtn { display: none; }
+  .chat-meta { flex: 1; }
+  .chat-title { font-size: 15px; }
+  .messages { padding: 12px 12px; }
+  .bubble { max-width: 90%; font-size: 14px; }
+  .composer { gap: 3px; padding: 5px 6px; }
+  .composer .icon-btn { width: 36px; height: 38px; }
+  .composer textarea { min-width: 0; padding: 9px 8px; font-size: 16px; }
+  .modal { max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .toast { bottom: calc(18px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); text-align: center; }
 }
 
 /* ---------------- Chat list extras ---------------- */
